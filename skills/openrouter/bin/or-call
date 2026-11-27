@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# OpenRouter writing and media. Vault injects OPENROUTER_API_KEY. Never print it.
+set -euo pipefail
+
+task="${1:-}"
+shift || true
+yes=0
+args=()
+for a in "$@"; do
+  if [[ "$a" == "--yes" ]]; then
+    yes=1
+  else
+    args+=("$a")
+  fi
+done
+prompt="${args[*]:-}"
+
+if [[ -z "$task" || -z "$prompt" ]]; then
+  echo "Usage: or-call <write|write-opus|image|image-cheap|video> \"prompt\" [--yes]" >&2
+  exit 2
+fi
+
+case "$task" in
+  write) model="openai/gpt-6.2-sol"; kind=text ;;
+  write-opus) model="anthropic/claude-opus-5.5"; kind=text ;;
+  image) model="black-forest-labs/flux-3-image"; kind=image ;;
+  image-cheap) model="black-forest-labs/flux-3-image-klein"; kind=image ;;
+  video)
+    model="google/veo-3.1-fast"
+    kind=video
+    if [[ "$yes" -ne 1 ]]; then
+      echo "video needs --yes (Veo is billed per second)" >&2
+      exit 2
+    fi
+    ;;
+  *)
+    echo "unknown task: $task" >&2
+    exit 2
+    ;;
+esac
+
+if [[ -z "${AGENT_VAULT_TOKEN:-}" ]]; then
+  echo "AGENT_VAULT_TOKEN unset. Source the hub scripts/vault-env.sh first." >&2
+  exit 1
+fi
+
+body="$(python3 - "$kind" "$model" "$prompt" <<'PY'
+import json, sys
+kind, model, prompt = sys.argv[1], sys.argv[2], sys.argv[3]
+if kind == "text":
+    payload = {
+        "model": model,
+        "max_tokens": 800,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+elif kind == "image":
+    payload = {"model": model, "prompt": prompt, "resolution": "1K"}
+else:
+    payload = {"model": model, "prompt": prompt}
+print(json.dumps(payload))
+PY
+)"
+
+if [[ "$kind" == "text" ]]; then
+  url="https://openrouter.ai/api/v1/chat/completions"
+elif [[ "$kind" == "image" ]]; then
+  url="https://openrouter.ai/api/v1/images"
+else
+  url="https://openrouter.ai/api/v1/videos"
+fi
+
+resp="$(agent-vault run -- curl -sS -X POST "$url" \
+  -H "Authorization: Bearer dummy" \
+  -H "Content-Type: application/json" \
+  -d "$body")"
+
+python3 - "$kind" "$resp" <<'PY'
+import json, sys, pathlib, time, base64
+kind, raw = sys.argv[1], sys.argv[2]
+try:
+    data = json.loads(raw)
+except json.JSONDecodeError:
+    sys.stderr.write(raw[:400] + "\n")
+    sys.exit(1)
+if "error" in data:
+    err = data["error"]
+    msg = err.get("message") if isinstance(err, dict) else str(err)
+    sys.stderr.write(msg + "\n")
+    sys.exit(1)
+if kind == "text":
+    print(data["choices"][0]["message"]["content"].strip())
+    sys.exit(0)
+if kind == "image":
+    items = data.get("data") or data.get("images") or []
+    if not items:
+        sys.stderr.write(json.dumps(data)[:400] + "\n")
+        sys.exit(1)
+    b64 = items[0].get("b64_json") or items[0].get("b64")
+    if not b64:
+        url = items[0].get("url")
+        if url:
+            print(url)
+            sys.exit(0)
+        sys.stderr.write("image response had no bytes\n")
+        sys.exit(1)
+    out = pathlib.Path.home() / ".cache" / "openrouter"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"image-{int(time.time())}.png"
+    path.write_bytes(base64.b64decode(b64))
+    print(path)
+    sys.exit(0)
+print(json.dumps({k: data.get(k) for k in ("id", "status", "polling_url") if k in data} or data)[:500])
+PY

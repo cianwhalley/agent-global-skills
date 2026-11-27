@@ -72,6 +72,7 @@ if [[ "$LIST" -eq 1 ]]; then
   echo "  google-workspace also -> ~/.agents/skills and ~/.claude/skills"
   echo "  ${PREFIX}vercel"
   echo "  ${PREFIX}neon"
+  echo "  ${PREFIX}openrouter"
   if [[ "$FACE" == "silas" || "$FACE" == "cian" ]]; then
     echo "  ${PREFIX}linear"
   fi
@@ -176,6 +177,7 @@ for dest in "${dests[@]}"; do
   install_skill google-workspace "$dest"
   install_skill vercel "$dest"
   install_skill neon "$dest"
+  install_skill openrouter "$dest"
   if [[ "$FACE" == "silas" || "$FACE" == "cian" ]]; then
     install_skill linear "$dest"
     npm_linear "$dest"
@@ -204,6 +206,7 @@ echo "                   ~/.agents/skills/google-workspace"
 echo "                   ~/.claude/skills/google-workspace"
 echo "  vercel:          ~/.cursor/skills/${PREFIX}vercel"
 echo "  neon:            ~/.cursor/skills/${PREFIX}neon"
+echo "  openrouter:      ~/.cursor/skills/${PREFIX}openrouter"
 if [[ "$FACE" == "silas" || "$FACE" == "cian" ]]; then
   echo "  linear:          ~/.cursor/skills/${PREFIX}linear"
   echo "  try:             bash ~/.cursor/skills/${PREFIX}linear/scripts/with-vault.sh tutor my"
