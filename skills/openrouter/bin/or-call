@@ -50,7 +50,6 @@ kind, model, prompt = sys.argv[1], sys.argv[2], sys.argv[3]
 if kind == "text":
     payload = {
         "model": model,
-        "max_tokens": 800,
         "messages": [{"role": "user", "content": prompt}],
     }
 elif kind == "image":
