@@ -2,10 +2,11 @@
 /**
  * OAuth for Connected Tutors Workspace Admin (Directory API) — laptop only.
  *
- * Creates/refreshes:
- *   ~/.config/claude-skills/credentials/connected-tutors-workspace-admin-token.json
+ * Creates/refreshes Mac Keychain
+ *   service google-oauth.workspace-admin
+ *   account token-json
  *
- * NEVER copy this token to Silas, Agent Vault, or git.
+ * NEVER copy this token to Silas, Agent Vault, git, or a disk file.
  * Sign in as a Super Admin (or User Management admin) for connectedtutors.org.
  *
  *   node scripts/auth-workspace-admin.mjs --listen
@@ -15,14 +16,10 @@
  */
 import http from 'http';
 import https from 'https';
-import { readFileSync, writeFileSync } from 'fs';
-import { homedir } from 'os';
-import { join } from 'path';
+
+import { readWorkspaceClient, writeAdminToken } from '../lib/workspace-admin-keychain.mjs';
 
 const ACCOUNT_HINT = 'Workspace admin for connectedtutors.org';
-const CRED_DIR = join(homedir(), '.config/claude-skills/credentials');
-const CLIENT_FILE = join(CRED_DIR, 'connected-tutors-google-oauth-client.json');
-const TOKEN_FILE = join(CRED_DIR, 'connected-tutors-workspace-admin-token.json');
 const DEFAULT_REDIRECT_URI = 'http://localhost:3000/oauth2callback';
 
 const SCOPES = [
@@ -30,8 +27,7 @@ const SCOPES = [
   'https://www.googleapis.com/auth/admin.directory.orgunit.readonly',
 ].join(' ');
 
-const clientJson = JSON.parse(readFileSync(CLIENT_FILE, 'utf8'));
-const client = clientJson.installed ?? clientJson.web ?? clientJson;
+const client = readWorkspaceClient();
 const REDIRECT_URI = client.redirect_uris?.[0] ?? DEFAULT_REDIRECT_URI;
 
 function buildAuthUrl() {
@@ -113,12 +109,12 @@ function saveToken(tokens) {
   tokens.expires_at = Math.floor(Date.now() / 1000) + (tokens.expires_in || 3600);
   tokens.account = ACCOUNT_HINT;
   tokens.purpose = 'workspace-admin-directory';
-  writeFileSync(TOKEN_FILE, JSON.stringify(tokens, null, 2), { mode: 0o600 });
+  writeAdminToken(tokens);
 
-  console.log('Token saved to:', TOKEN_FILE);
+  console.log('Token saved to Mac Keychain: google-oauth.workspace-admin / token-json');
   console.log('Scope:', tokens.scope);
   console.log('Has refresh token:', Boolean(tokens.refresh_token));
-  console.log('\nLaptop-only — do NOT copy this file to Silas or Agent Vault.');
+  console.log('\nLaptop-only — do NOT copy this token to Silas or Agent Vault.');
 }
 
 async function completeAuth(callbackInput) {

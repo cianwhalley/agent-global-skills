@@ -9,13 +9,21 @@ import { fileURLToPath } from 'url';
 
 import { normalizeOAuthTokenShape, tokenExpiresAt } from './normalize-token.mjs';
 import { readClientFile, readTokenFile, resolveGoogleCreds } from './resolve-google-creds.mjs';
+import {
+  loadAdminToken,
+  readWorkspaceClient,
+  writeAdminToken,
+} from './workspace-admin-keychain.mjs';
+
+const WORKSPACE_ADMIN = 'connected-tutors-workspace-admin';
 
 const cache = new Map();
 
 function refreshAccessToken(registryId) {
-  const { tokenPath } = resolveGoogleCreds(registryId);
-  const client = readClientFile(registryId);
-  const token = normalizeOAuthTokenShape(readTokenFile(registryId));
+  const admin = registryId === WORKSPACE_ADMIN;
+  const tokenPath = admin ? null : resolveGoogleCreds(registryId).tokenPath;
+  const client = admin ? readWorkspaceClient() : readClientFile(registryId);
+  const token = normalizeOAuthTokenShape(admin ? loadAdminToken() : readTokenFile(registryId));
   const refreshToken = token.refresh_token;
   if (!refreshToken) {
     throw new Error(
@@ -69,7 +77,8 @@ function refreshAccessToken(registryId) {
               refresh_token: refreshed.refresh_token ?? refreshToken,
               expires_at: Math.floor(Date.now() / 1000) + (refreshed.expires_in || 3600),
             };
-            writeFileSync(tokenPath, `${JSON.stringify(merged, null, 2)}\n`, { mode: 0o600 });
+            if (admin) writeAdminToken(merged);
+            else writeFileSync(tokenPath, `${JSON.stringify(merged, null, 2)}\n`, { mode: 0o600 });
             cache.delete(registryId);
             resolve(merged.access_token);
           } catch (err) {
@@ -89,7 +98,7 @@ export async function getAccessToken(registryId, { cacheMs = 30_000, refresh = t
   const hit = cache.get(registryId);
   if (hit && now - hit.at < cacheMs) return hit.token;
 
-  const raw = readTokenFile(registryId);
+  const raw = registryId === WORKSPACE_ADMIN ? loadAdminToken() : readTokenFile(registryId);
   const token = normalizeOAuthTokenShape(raw);
   const accessToken = token.access_token;
   if (!accessToken) {
