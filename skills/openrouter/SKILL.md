@@ -1,16 +1,28 @@
 ---
 name: openrouter
 description: >-
-  Creative writing, still images, and short video through OpenRouter when Grok
-  is the wrong tool. Use for stories, marketing copy, a Sol or Opus draft, Flux
-  images, or Veo video. Do not use for code, ops, summaries, or Slack judgment.
-  Auth is the Agent Vault OpenRouter key. Do not log in to an OpenRouter CLI
-  and do not paste the key.
+  Use this skill when the user says write, write-opus, Sol, Opus, creative
+  writing, rewrite this CV, cover letter, marketing copy, story, Flux image,
+  or Veo video. write and write-opus are commands in this skill, not separate
+  skills. Do not use for code, ops, summaries, or Slack judgment. Auth is the
+  Agent Vault OpenRouter key. Do not log in to an OpenRouter CLI.
 ---
 
 # OpenRouter (writing and media only)
 
-Grok on the Cursor Ultra plan does the agent work. OpenRouter is for the jobs Grok is weak at.
+## When to use this skill
+
+Use this skill as soon as the user asks for any of these:
+
+- `write` or Sol. Creative prose, a CV, a cover letter, marketing copy, a story.
+- `write-opus` or Opus. The same job in Claude's voice.
+- `image` or Flux. A still.
+- `image-cheap`. A thumbnail or draft still.
+- `video` or Veo. A short clip. Ask before spending, then pass `--yes`.
+
+There is one skill, `openrouter`. Do not look for skill folders named `write` or `write-opus`.
+
+Do not use it for code, ops, summaries, extracts, or ordinary Slack judgment. Grok does those.
 
 | Task | Model |
 |------|--------|
